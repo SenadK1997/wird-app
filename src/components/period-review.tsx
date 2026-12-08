@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { YearCardDialog } from '@/components/year-card-dialog';
 import { AppFonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
@@ -60,6 +62,7 @@ export function PeriodReview({ history, goal, initial, titleOf }: Props) {
   const theme = useTheme();
   const { t, locale, formatNumber } = useI18n();
   const [period, setPeriod] = useState<Period>(() => parsePeriod(initial));
+  const [yearCard, setYearCard] = useState<number | null>(null);
 
   const keys = daysOf(period);
   const today = dayKey();
@@ -182,6 +185,16 @@ export function PeriodReview({ history, goal, initial, titleOf }: Props) {
           {t('nothingInPeriod')}
         </ThemedText>
       )}
+
+      {/* The whole year as one card to share. */}
+      {period.mode === 'year' && total > 0 ? (
+        <Button
+          label={`✦ ${t('yearShare', { year: String(period.year) })}`}
+          onPress={() => setYearCard(period.year)}
+          variant="primary"
+        />
+      ) : null}
+      <YearCardDialog year={yearCard} titleOf={titleOf} onClose={() => setYearCard(null)} />
     </ThemedView>
   );
 }

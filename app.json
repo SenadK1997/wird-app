@@ -52,6 +52,7 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/with-edge-to-edge",
       [
         "expo-splash-screen",
         {
@@ -87,7 +88,19 @@
           "userTrackingPermission": "This lets the ads in Wird be more relevant to you. The app works the same whichever you choose."
         }
       ],
-      "./plugins/with-optional-portrait"
+      "./plugins/with-optional-portrait",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "-keep class io.invertase.googlemobileads.** { *; }"
+          },
+          "ios": {
+            "enableSceneSupport": true
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

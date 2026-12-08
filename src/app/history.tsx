@@ -18,6 +18,7 @@ import { ThemedView } from '@/components/themed-view';
 import { AppFonts, BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
 import { FREE_COUNTER, type Dhikr } from '@/data/dhikr';
 import { useRatingPrompt } from '@/hooks/use-rating-prompt';
+import { useBottomSpace } from '@/hooks/use-bottom-space';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
 import type { UiKey } from '@/i18n/en';
@@ -49,6 +50,7 @@ function totalsById(history: History) {
 
 export default function HistoryScreen() {
   const theme = useTheme();
+  const bottomSpace = useBottomSpace();
   const { t, locale, formatNumber, dhikrTitle } = useI18n();
   const {
     history,
@@ -125,7 +127,7 @@ export default function HistoryScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]}>
           <ThemedText type="subtitle">{t('tabHistory')}</ThemedText>
 
           {/* Three short pages instead of one long scroll. */}

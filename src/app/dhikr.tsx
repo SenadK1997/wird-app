@@ -9,11 +9,13 @@ import { Chip } from '@/components/chip';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DhikrForm, type DhikrFormValues } from '@/components/dhikr-form';
 import { FlowForm, type FlowFormValues } from '@/components/flow-form';
+import { DailyCardEntry } from '@/components/daily-card';
 import { JumaCard, SALAWAT_ID } from '@/components/juma-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { AppFonts, BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
 import { CATEGORY_IDS, FREE_COUNTER, type CategoryId, type Dhikr, type Flow } from '@/data/dhikr';
+import { useBottomSpace } from '@/hooks/use-bottom-space';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
 import { useDhikrStore } from '@/store/dhikr-store';
@@ -49,6 +51,7 @@ function fold(text: string) {
 
 export default function DhikrScreen() {
   const theme = useTheme();
+  const bottomSpace = useBottomSpace();
   const confirm = useConfirm();
   const { t, categoryLabel, flowTitle, formatNumber, meaning, dhikrTitle, dhikrText } = useI18n();
   const {
@@ -171,7 +174,7 @@ ${shareUrl(sharedFromFlow(flow, title, findDhikr))}`);
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]} keyboardShouldPersistTaps="handled">
           <ThemedText type="subtitle" style={styles.padded}>
             {t('tabDhikr')}
           </ThemedText>
@@ -215,6 +218,13 @@ ${shareUrl(sharedFromFlow(flow, title, findDhikr))}`);
                 onCount={() => {
                   const salawat = findDhikr(SALAWAT_ID);
                   if (salawat) handleSelect(salawat);
+                }}
+              />
+              <DailyCardEntry
+                style={styles.padded}
+                onCount={(id) => {
+                  const dhikr = findDhikr(id);
+                  if (dhikr) handleSelect(dhikr);
                 }}
               />
               <View style={[styles.padded, styles.tiles]}>

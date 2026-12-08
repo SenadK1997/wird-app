@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, use, useEffect, useReducer, useState, type ReactNode } from 'react';
 
 import { Accents, THEME_PACKS, type AccentId, type ThemeMode, type ThemePackId } from '@/constants/theme';
+import { RING_STYLE_IDS, type RingStyleId } from '@/constants/ring-styles';
 import {
   BUILT_IN_FLOWS,
   FREE_COUNTER,
@@ -77,7 +78,21 @@ type Settings = {
   reviewNotifications: boolean;
   /** A notification at 21:00 on a day without dhikr, while there is a streak to keep. */
   streakReminder: boolean;
+  /** How the counter's ring is drawn. Styles other than classic are unlocked with a rewarded ad. */
+  ringStyle: RingStyleId;
+  /** Ring styles unlocked with a rewarded ad. They stay unlocked for good. */
+  unlockedRings: RingStyleId[];
+  /** Size of the Arabic on the counter. */
+  arabicSize: ArabicSize;
+  /** Cards of the day whose design was unlocked, oldest first. Kept for good. */
+  cardCollection: CollectedCard[];
 };
+
+export type ArabicSize = 'small' | 'normal' | 'large';
+const ARABIC_SIZES: ArabicSize[] = ['small', 'normal', 'large'];
+
+/** A card of the day kept in the collection: which card, and the day it was the card of. */
+export type CollectedCard = { id: string; day: string };
 
 type State = Settings & {
   custom: Dhikr[];
@@ -168,6 +183,10 @@ const initialState: State = {
   jumaSalawatGoal: 100,
   reviewNotifications: true,
   streakReminder: true,
+  ringStyle: 'classic',
+  unlockedRings: [],
+  arabicSize: 'normal',
+  cardCollection: [],
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -198,6 +217,22 @@ function normalize(saved: unknown): State | null {
     ? saved.unlockedThemes.filter(
         (id): id is ThemePackId =>
           typeof id === 'string' && Object.prototype.hasOwnProperty.call(THEME_PACKS, id)
+      )
+    : [];
+  state.unlockedRings = Array.isArray(saved.unlockedRings)
+    ? saved.unlockedRings.filter(
+        (id): id is RingStyleId => typeof id === 'string' && (RING_STYLE_IDS as readonly string[]).includes(id)
+      )
+    : [];
+  // A ring style that is gone or was never unlocked falls back to the classic ring.
+  if (state.ringStyle !== 'classic' && !state.unlockedRings.includes(state.ringStyle)) {
+    state.ringStyle = 'classic';
+  }
+  if (!ARABIC_SIZES.includes(state.arabicSize)) state.arabicSize = 'normal';
+  state.cardCollection = Array.isArray(saved.cardCollection)
+    ? saved.cardCollection.filter(
+        (card): card is CollectedCard =>
+          isRecord(card) && typeof card.id === 'string' && typeof card.day === 'string'
       )
     : [];
   // A theme that is gone or was never unlocked falls back to the classic look.

@@ -2,13 +2,22 @@ import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddCountDialog } from '@/components/add-count-dialog';
 import { useConfirm } from '@/components/confirm-dialog';
 import { ProgressBar } from '@/components/progress-bar';
-import { ProgressRing } from '@/components/progress-ring';
+import { CounterRing } from '@/components/counter-ring';
+import { GoalCelebration } from '@/components/goal-celebration';
 import { ScrollArea } from '@/components/scroll-area';
 import { ShareDialog } from '@/components/share-dialog';
 import { ThemePattern } from '@/components/theme-pattern';
@@ -29,12 +38,17 @@ const LONG_ARABIC = 40;
 const VERY_LONG_ARABIC = 140;
 /** Text longer than this (a custom dua typed in full) gets smaller type too. */
 const LONG_TEXT = 80;
+/** A downward drag this long (in points) on the ring stops being a tap... */
+const SWIPE_START = 18;
+/** ...and one this long takes one count back when the finger lifts. */
+const SWIPE_DISTANCE = 48;
+const ARABIC_SCALE = { small: 0.8, normal: 1, large: 1.25 } as const;
 
 export default function CounterScreen() {
   const theme = useTheme();
   const confirm = useConfirm();
   const playTap = useTapSound();
-  const { t, meaning, flowTitle, dhikrTitle, dhikrText } = useI18n();
+  const { t, meaning, flowTitle, dhikrTitle, dhikrText, formatNumber } = useI18n();
   const {
     selected,
     count,
@@ -49,11 +63,15 @@ export default function CounterScreen() {
     history,
     frozenDays,
     themePack,
+    ringStyle,
+    arabicSize,
+    lastAdd,
     increment,
     undo,
     addCount,
     reset,
     exitFlow,
+    select,
     findDhikr,
   } = useDhikrStore();
   // The ring gives a small press on every tap and glows once when a round is complete.
@@ -113,8 +131,14 @@ export default function CounterScreen() {
   const arabicLength = selected.arabic?.length ?? 0;
   const long =
     arabicLength > LONG_ARABIC || text.length > LONG_TEXT;
-  const arabicStyle =
+  const arabicBase =
     arabicLength > VERY_LONG_ARABIC ? styles.arabicVeryLong : long ? styles.arabicLong : styles.arabic;
+  // The Arabic size setting scales the type; line height keeps room for the vowel marks.
+  const scale = ARABIC_SCALE[arabicSize];
+  const arabicStyle = [
+    arabicBase,
+    { fontSize: arabicBase.fontSize * scale, lineHeight: Math.round(arabicBase.lineHeight * scale) },
+  ];
   const flowName = activeFlow ? flowTitle(activeFlow.flow) : '';
   // In a flow, the dhikr that comes after this one (activeFlow.step counts from 1).
   const nextStep = activeFlow ? activeFlow.flow.steps[activeFlow.step] : undefined;
@@ -162,6 +186,34 @@ export default function CounterScreen() {
   };
 
   const canUndo = count > 0 || (activeFlow !== null && activeFlow.step > 1);
+  // Right after a count added by hand, −1 takes that whole amount back, and says so.
+  const takesBack =
+    !activeFlow && lastAdd?.toCounter && lastAdd.id === selected.id ? lastAdd.amount : 1;
+
+  const handleUndo = () => {
+    if (!canUndo) return;
+    undo();
+    if (hapticsEnabled) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  };
+  // Swiping down on the ring is −1 too. Where the finger went down is kept in a ref, so a
+  // redraw in the middle of the drag loses nothing.
+  const swipeStart = useRef({ x: 0, y: 0 });
+  const swipe = {
+    onStartShouldSetResponderCapture: (e: GestureResponderEvent) => {
+      swipeStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+      return false;
+    },
+    // Only a clear downward drag takes over from the tap; a slightly moving finger still counts.
+    onMoveShouldSetResponderCapture: (e: GestureResponderEvent) => {
+      const dy = e.nativeEvent.pageY - swipeStart.current.y;
+      const dx = e.nativeEvent.pageX - swipeStart.current.x;
+      return dy > SWIPE_START && dy > Math.abs(dx) * 1.5;
+    },
+    onResponderTerminationRequest: () => false,
+    onResponderRelease: (e: GestureResponderEvent) => {
+      if (e.nativeEvent.pageY - swipeStart.current.y > SWIPE_DISTANCE) handleUndo();
+    },
+  };
 
   return (
     <ThemedView style={styles.container}>
@@ -203,6 +255,7 @@ export default function CounterScreen() {
           ) : null}
         </ScrollArea>
 
+        <View {...swipe}>
         <Pressable
           onPress={handleTap}
           accessibilityRole="button"
@@ -225,7 +278,12 @@ export default function CounterScreen() {
             ]}
           />
           <Animated.View style={{ transform: [{ scale: press }] }}>
-          <ProgressRing size={ringSize} progress={endless ? 0 : shown / target}>
+          <CounterRing
+            ringStyle={ringStyle}
+            size={ringSize}
+            // Without a target the classic ring stays empty; the drawn styles go round every 33.
+            progress={endless ? (ringStyle === 'classic' ? 0 : (count % 33) / 33) : shown / target}
+            showPercent={!endless}>
             <ThemedText
               style={[styles.count, shown > 99999 ? styles.countSmall : shown > 9999 && styles.countMedium]}>
               {shown}
@@ -233,9 +291,10 @@ export default function CounterScreen() {
             {endless ? null : (
               <ThemedText themeColor="textSecondary">{t('ofTarget', { n: target })}</ThemedText>
             )}
-          </ProgressRing>
+          </CounterRing>
           </Animated.View>
         </Pressable>
+        </View>
 
         <View style={styles.status}>
           {endless ? null : (
@@ -275,7 +334,12 @@ export default function CounterScreen() {
         </View>
 
         <View style={styles.actions}>
-          <ActionButton label={t('undo')} onPress={undo} disabled={!canUndo} />
+          <ActionButton
+            label={`↶ −${formatNumber(takesBack)}`}
+            accessibilityLabel={t('minusOneLabel', { n: takesBack })}
+            onPress={handleUndo}
+            disabled={!canUndo}
+          />
           <ActionButton
             label={t(activeFlow ? 'restart' : 'reset')}
             onPress={handleReset}
@@ -287,8 +351,15 @@ export default function CounterScreen() {
             // Dhikr counted on a tasbih or by heart. A flow moves step by step, so not there.
             <ActionButton label={`+ ${t('add')}`} onPress={() => setAddVisible(true)} />
           )}
+          {/* One tap to the endless free counter, without going through the Dhikr tab. */}
+          {activeFlow || selected.id === FREE_COUNTER_ID ? null : (
+            <ActionButton label={`∞ ${t('freeCounter')}`} onPress={() => select(FREE_COUNTER_ID)} />
+          )}
         </View>
       </SafeAreaView>
+
+      {/* A gentle shower of stars when today's goal is reached; it never blocks a tap. */}
+      <GoalCelebration reached={goal !== null && todayTotal >= goal} />
 
       <AddCountDialog
         visible={addVisible}
@@ -312,14 +383,20 @@ export default function CounterScreen() {
   );
 }
 
-type ActionButtonProps = { label: string; onPress: () => void; disabled?: boolean };
+type ActionButtonProps = {
+  label: string;
+  accessibilityLabel?: string;
+  onPress: () => void;
+  disabled?: boolean;
+};
 
-function ActionButton({ label, onPress, disabled }: ActionButtonProps) {
+function ActionButton({ label, accessibilityLabel, onPress, disabled }: ActionButtonProps) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [pressed && styles.pressed, disabled && styles.disabled]}>
       <ThemedView type="backgroundElement" style={styles.actionButton}>
         <ThemedText type="smallBold">{label}</ThemedText>

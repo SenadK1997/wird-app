@@ -11,6 +11,7 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { SUPPORT_URL } from '@/constants/app-info';
+import { RingGallery } from '@/components/ring-gallery';
 import { ThemeGallery } from '@/components/theme-gallery';
 import {
   AppFonts,
@@ -24,11 +25,12 @@ import {
 } from '@/constants/theme';
 import { MAX_DAILY_GOAL, MAX_REMINDERS } from '@/data/dhikr';
 import { useNotificationSync } from '@/hooks/use-notifications';
+import { useBottomSpace } from '@/hooks/use-bottom-space';
 import { useScheme, useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
 import type { UiKey } from '@/i18n/en';
 import { LANGUAGES } from '@/i18n/languages';
-import { useDhikrStore, type Reminder } from '@/store/dhikr-store';
+import { useDhikrStore, type ArabicSize, type Reminder } from '@/store/dhikr-store';
 import { pickBackup, saveBackup } from '@/utils/backup';
 import { formatTime } from '@/utils/date';
 import { remindersSupported } from '@/utils/reminder';
@@ -38,6 +40,12 @@ const GOAL_PRESETS = [100, 300, 500, 1000];
 const MINUTE_STEP = 5;
 const NUDGES_PER_DAY = [1, 2, 3];
 const JUMA_GOALS = [100, 300, 1000];
+
+const ARABIC_SIZES: { size: ArabicSize; label: UiKey }[] = [
+  { size: 'small', label: 'sizeSmall' },
+  { size: 'normal', label: 'sizeNormal' },
+  { size: 'large', label: 'sizeLarge' },
+];
 
 const THEME_MODES: { mode: ThemeMode; label: UiKey }[] = [
   { mode: 'system', label: 'followPhone' },
@@ -53,6 +61,7 @@ const ACCENT_LABELS: Record<AccentId, UiKey> = {
 
 export default function SettingsScreen() {
   const theme = useTheme();
+  const bottomSpace = useBottomSpace();
   const scheme = useScheme();
   const confirm = useConfirm();
   const { t, locale, formatNumber } = useI18n();
@@ -62,6 +71,7 @@ export default function SettingsScreen() {
     accent,
     themePack,
     display,
+    arabicSize,
     dailyGoalEnabled,
     dailyGoal,
     reminders,
@@ -217,7 +227,7 @@ export default function SettingsScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomSpace }]} keyboardShouldPersistTaps="handled">
           <ThemedText type="subtitle">{t('tabSettings')}</ThemedText>
 
           <Section title={t('appearance')} defaultOpen>
@@ -260,6 +270,11 @@ export default function SettingsScreen() {
             </View>
               </>
             ) : null}
+            <ThemedText type="smallBold">{t('ringStyles')}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('ringStylesHint')}
+            </ThemedText>
+            <RingGallery />
           </Section>
 
           <Section title={t('language')}>
@@ -287,6 +302,21 @@ export default function SettingsScreen() {
               value={display.arabic}
               onValueChange={(arabic) => set({ display: { ...display, arabic } })}
             />
+            {display.arabic ? (
+              <>
+                <ThemedText type="smallBold">{t('arabicSize')}</ThemedText>
+                <View style={styles.chips}>
+                  {ARABIC_SIZES.map(({ size, label }) => (
+                    <Chip
+                      key={size}
+                      label={t(label)}
+                      selected={arabicSize === size}
+                      onPress={() => set({ arabicSize: size })}
+                    />
+                  ))}
+                </View>
+              </>
+            ) : null}
             <SwitchRow
               label={t('showTransliteration')}
               hint={t('showTransliterationHint')}

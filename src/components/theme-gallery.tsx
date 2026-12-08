@@ -195,7 +195,7 @@ function UnlockDialog({ pack, onClose }: { pack: ThemePackId | null; onClose: ()
                 </View>
                 <View style={styles.previewButtons}>
                   <View style={[styles.previewButton, { backgroundColor: palette.backgroundElement }]}>
-                    <Text style={[styles.previewButtonText, { color: palette.text }]}>{t('undo')}</Text>
+                    <Text style={[styles.previewButtonText, { color: palette.text }]}>↶ −1</Text>
                   </View>
                   <View style={[styles.previewButton, { backgroundColor: palette.accent }]}>
                     <Text style={[styles.previewButtonText, { color: palette.onAccent }]}>+ {t('add')}</Text>
